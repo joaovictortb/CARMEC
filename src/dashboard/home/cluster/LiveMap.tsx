@@ -81,14 +81,19 @@ interface LiveMapProps {
   height: number;
   /** Horário da última leitura OBD (ms), para a previsão de chegada. */
   now: number | null;
-  variant?: 'panel' | 'dial';
+  /** `full`: ocupa a tela toda (sem cantos arredondados). */
+  variant?: 'panel' | 'dial' | 'full';
+  /** Recuo à esquerda para os avisos não ficarem sob o menu lateral. */
+  insetLeft?: number;
+  /** Recuo inferior para os avisos não ficarem sob a barra do celular. */
+  insetBottom?: number;
   /** Só no `dial`: mensagem do carro exibida na base do círculo (toque abre a página dela). */
   msg?: ClusterMessage;
   /** Toque no mapa. Sem ele, o mapa não reage (usado na própria página do mapa). */
   onPress?: () => void;
 }
 
-export function LiveMap({ k, dark, width, height, now, variant = 'panel', msg, onPress }: LiveMapProps) {
+export function LiveMap({ k, dark, width, height, now, variant = 'panel', msg, onPress, insetLeft = 0, insetBottom = 0 }: LiveMapProps) {
   const { d, heading, zoom } = usePose();
   const dial = variant === 'dial';
 
@@ -129,7 +134,7 @@ export function LiveMap({ k, dark, width, height, now, variant = 'panel', msg, o
       style={{
         width,
         height,
-        borderRadius: dial ? width / 2 : 18,
+        borderRadius: dial ? width / 2 : variant === 'full' ? 0 : 18,
         overflow: 'hidden',
         backgroundColor: dark ? '#0b1418' : '#e9eef0',
       }}
@@ -242,7 +247,7 @@ export function LiveMap({ k, dark, width, height, now, variant = 'panel', msg, o
                 st.box,
                 {
                   top: 10,
-                  left: 10,
+                  left: 10 + insetLeft,
                   right: 10,
                   backgroundColor: overlay,
                   borderColor: border,
@@ -266,8 +271,8 @@ export function LiveMap({ k, dark, width, height, now, variant = 'panel', msg, o
               style={[
                 st.box,
                 {
-                  bottom: 10,
-                  left: 10,
+                  bottom: 10 + insetBottom,
+                  left: 10 + insetLeft,
                   right: 10,
                   backgroundColor: overlay,
                   borderColor: border,
