@@ -3,19 +3,23 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { obd, useObd, type Link } from '../obd/store';
 import { BrandLogo } from './BrandLogo';
+import { CriticalAlert } from './CriticalAlert';
 import { T } from './primitives';
 import { hideToast, useDashboard } from './store';
-import { loadThemePref, themed, useResponsive, useTheme, type Palette } from './theme';
+import { loadThemePref, setThemePref, SIDEBAR_W, themed, useResponsive, useTheme, type Palette } from './theme';
 
-export type PageId = 'inicio' | 'painel' | 'diagnostico' | 'manutencao' | 'viagens' | 'configuracoes';
+type FeatherName = keyof typeof Feather.glyphMap;
+
+export type PageId = 'inicio' | 'painel' | 'mapa' | 'diagnostico' | 'manutencao' | 'viagens' | 'configuracoes';
 
 interface PageDef {
   id: PageId;
   href: Href;
-  glyph: string;
+  icon: NavIconName;
   label: string;
   /** Rótulo da barra inferior do celular. */
   short: string;
@@ -23,12 +27,14 @@ interface PageDef {
 }
 
 export const PAGES: Record<PageId, PageDef> = {
-  inicio: { id: 'inicio', href: '/', glyph: '⌂', label: 'Início', short: 'Início', title: 'Central do Veículo' },
-  painel: { id: 'painel', href: '/painel', glyph: '◉', label: 'Painel', short: 'Painel', title: 'Painel do veículo' },
-  diagnostico: { id: 'diagnostico', href: '/diagnostico', glyph: '▣', label: 'Diagnóstico', short: 'Diagnóstico', title: 'Diagnóstico' },
-  manutencao: { id: 'manutencao', href: '/manutencao', glyph: '🔧', label: 'Manutenção', short: 'Manutenção', title: 'Manutenção' },
-  viagens: { id: 'viagens', href: '/viagens', glyph: '▱', label: 'Viagens', short: 'Viagens', title: 'Viagens' },
-  configuracoes: { id: 'configuracoes', href: '/configuracoes', glyph: '⚙', label: 'Configurações', short: 'Ajustes', title: 'Configurações' },
+  inicio: { id: 'inicio', href: '/', icon: 'home', label: 'Início', short: 'Início', title: 'Central do Veículo' },
+  painel: { id: 'painel', href: '/painel', icon: 'disc', label: 'Painel', short: 'Painel', title: 'Painel do veículo' },
+  // Fora do menu: abre pelo toque no mapa do painel.
+  mapa: { id: 'mapa', href: '/mapa', icon: 'map', label: 'Mapa', short: 'Mapa', title: 'Mapa de navegação' },
+  diagnostico: { id: 'diagnostico', href: '/diagnostico', icon: 'activity', label: 'Diagnóstico', short: 'Diagnóstico', title: 'Diagnóstico' },
+  manutencao: { id: 'manutencao', href: '/manutencao', icon: 'tool', label: 'Manutenção', short: 'Manutenção', title: 'Manutenção' },
+  viagens: { id: 'viagens', href: '/viagens', icon: 'map', label: 'Viagens', short: 'Viagens', title: 'Viagens' },
+  configuracoes: { id: 'configuracoes', href: '/configuracoes', icon: 'settings', label: 'Configurações', short: 'Ajustes', title: 'Configurações' },
 };
 
 const ORDER: PageId[] = ['inicio', 'painel', 'diagnostico', 'manutencao', 'viagens', 'configuracoes'];
@@ -72,6 +78,26 @@ function Background() {
 
 /* ---------- Navegação ---------- */
 
+export type NavIconName = FeatherName;
+
+/** Ícones do menu (Feather, traço uniforme). */
+function NavIcon({ name, size, color }: { name: NavIconName; size: number; color: string }) {
+  return <Feather name={name} size={size} color={color} />;
+}
+
+/** Dica com o nome da página ao passar o mouse no trilho de ícones. */
+function Tip({ label }: { label: string }) {
+  const c = useTheme();
+  const st = useStyles();
+  return (
+    <View pointerEvents="none" style={[st.tip, { backgroundColor: c.toastBg, borderColor: c.line }]}>
+      <T style={{ fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+        {label}
+      </T>
+    </View>
+  );
+}
+
 function NavButton({ id, active, mobile }: { id: PageId; active: boolean; mobile: boolean }) {
   const c = useTheme();
   const st = useStyles();
@@ -94,18 +120,16 @@ function NavButton({ id, active, mobile }: { id: PageId; active: boolean; mobile
     >
       {mobile ? (
         <>
-          <T style={{ fontSize: 16, color: active ? c.red : c.soft, textAlign: 'center' }}>{def.glyph}</T>
+          <NavIcon name={def.icon} size={24} color={active ? c.red : c.soft} />
           <T style={{ fontSize: 10, color: on ? c.text : c.soft, textAlign: 'center', marginTop: 2 }} numberOfLines={1}>
             {def.short}
           </T>
         </>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <T style={{ width: 20, textAlign: 'center', color: active ? c.red : c.soft }}>{def.glyph}</T>
-          <T style={{ color: on ? c.text : c.soft, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
-            {def.label}
-          </T>
-        </View>
+        <>
+          <NavIcon name={def.icon} size={28} color={active ? c.red : on ? c.text : c.soft} />
+          {hover ? <Tip label={def.label} /> : null}
+        </>
       )}
     </Pressable>
   );
@@ -127,26 +151,62 @@ function Sidebar() {
       </View>
     );
   }
+  const linkLabel = `${LINK_TEXT[link]}${link === 'connected' ? ' · ELM327 Bluetooth' : link === 'connecting' ? ' · negociando protocolo' : ' · toque para conectar'}`;
   return (
-    <View style={[st.side, { paddingTop: 30 + insets.top }]}>
-      <View style={{ marginTop: 12, marginHorizontal: 10, marginBottom: 56 }}>
-        <BrandLogo size={22} />
+    <View style={[st.side, { paddingTop: 26 + insets.top }]}>
+      <View style={{ alignItems: 'center', marginBottom: 40 }}>
+        <BrandLogo size={22} markOnly />
       </View>
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 10, alignItems: 'center' }}>
         {ORDER.map((id) => (
           <NavButton key={id} id={id} active={active === id} mobile={false} />
         ))}
       </View>
-      <Pressable onPress={() => go('configuracoes')} accessibilityRole="button" style={[st.online, { borderColor: c.line, backgroundColor: c.btn }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Dot color={linkColor(c, link)} />
-          <T style={{ fontSize: 12, fontWeight: '700' }}>{LINK_TEXT[link]}</T>
-        </View>
-        <T style={{ color: c.muted, fontSize: 11, marginTop: 4, marginLeft: 17 }}>
-          {link === 'connected' ? 'ELM327 · Bluetooth' : link === 'connecting' ? 'Negociando protocolo…' : 'Toque para conectar'}
-        </T>
-      </Pressable>
+      <ThemeToggle />
+      <LinkStatus label={linkLabel} color={linkColor(c, link)} />
     </View>
+  );
+}
+
+/** Alterna claro/escuro pelo menu (a preferência fica salva). */
+function ThemeToggle() {
+  const c = useTheme();
+  const st = useStyles();
+  const [hover, setHover] = useState(false);
+  const toLight = c.mode === 'dark';
+  const label = toLight ? 'Usar tema claro' : 'Usar tema escuro';
+  return (
+    <Pressable
+      onPress={() => setThemePref(toLight ? 'light' : 'dark')}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[st.online, { borderColor: c.line, backgroundColor: c.btn, marginTop: 'auto' }, hover && { borderColor: c.redLine }]}
+    >
+      <Feather name={toLight ? 'sun' : 'moon'} size={20} color={hover ? c.red : c.soft} />
+      {hover ? <Tip label={label} /> : null}
+    </Pressable>
+  );
+}
+
+/** Estado do adaptador OBD no pé do trilho: só o ponto colorido; o texto aparece no hover. */
+function LinkStatus({ label, color }: { label: string; color: string }) {
+  const c = useTheme();
+  const st = useStyles();
+  const [hover, setHover] = useState(false);
+  return (
+    <Pressable
+      onPress={() => go('configuracoes')}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[st.online, { borderColor: c.line, backgroundColor: c.btn, marginTop: 12 }]}
+    >
+      <Dot size={12} color={color} />
+      {hover ? <Tip label={label} /> : null}
+    </Pressable>
   );
 }
 
@@ -199,6 +259,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <View style={{ flex: 1 }}>{children}</View>
       <Sidebar />
       <Toast />
+      <CriticalAlert onOpen={go} />
     </View>
   );
 }
@@ -211,14 +272,15 @@ const useStyles = themed((c) =>
       top: 0,
       bottom: 0,
       left: 0,
-      width: 220,
-      paddingHorizontal: 14,
+      width: SIDEBAR_W,
+      paddingHorizontal: 12,
       paddingBottom: 24,
       backgroundColor: c.side,
       borderRightWidth: 1,
       borderRightColor: c.line,
     },
-    nav: { borderWidth: 1, borderColor: 'transparent', paddingVertical: 13, paddingHorizontal: 14, borderRadius: 14 },
+    nav: { width: 66, height: 66, borderWidth: 1, borderColor: 'transparent', borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    tip: { position: 'absolute', left: 66, top: 14, zIndex: 20, borderWidth: 1, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 10, boxShadow: c.shadow },
     navMobile: {
       flex: 1,
       borderWidth: 1,
@@ -229,7 +291,7 @@ const useStyles = themed((c) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    online: { marginTop: 'auto', padding: 12, borderWidth: 1, borderRadius: 14 },
+    online: { alignSelf: 'center', width: 44, height: 44, borderWidth: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     bottomBar: {
       position: 'absolute',
       zIndex: 5,

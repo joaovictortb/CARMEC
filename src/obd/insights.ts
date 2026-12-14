@@ -1,6 +1,6 @@
 import { dtcInfo } from '../domain/dtc';
 import { evaluate, type MaintenanceState } from './maintenance';
-import { fmt } from './pids';
+import { fmt, type PidKey } from './pids';
 import { FIESTA } from './vehicle';
 import type { ObdState } from './store';
 
@@ -136,4 +136,31 @@ export function tripKml(s: ObdState): number | null {
 /** Autonomia estimada (km) pelo nível do tanque e o consumo médio informado. */
 export function rangeKm(s: ObdState, kml: number): number | null {
   return s.values ? ((FIESTA.tankL * s.values.fuelLevel) / 100) * kml : null;
+}
+
+/**
+ * Nota de condução econômica (0–100) da última janela de histórico (60 s):
+ * parte da janela com giro na faixa eficiente (1.100–2.800 RPM, ou parado),
+ * menos penalidade por acelerações/frenagens bruscas (> 4 km/h por amostra de 0,5 s).
+ * Heurística de demonstração, não é uma métrica padronizada.
+ */
+export function ecoScore(s: ObdState): number | null {
+  const rpm = s.rpmHistory;
+  const speed = s.speedHistory;
+  if (rpm.length < 10) return null;
+  let good = 0;
+  for (let i = 0; i < rpm.length; i++) if (speed[i] < 3 || (rpm[i] >= 1100 && rpm[i] <= 2800)) good++;
+  let harsh = 0;
+  for (let i = 1; i < speed.length; i++) if (Math.abs(speed[i] - speed[i - 1]) > 4) harsh++;
+  return Math.round(Math.max(0, Math.min(100, (good / rpm.length) * 100 - harsh * 6)));
+}
+
+export type ShiftAdvice = 'up' | 'down' | 'ok' | 'idle';
+
+/** Indicador de troca de marcha (como o GSI de fábrica), pela rotação e carga atuais. */
+export function shiftAdvice(v: Record<PidKey, number> | null): ShiftAdvice {
+  if (!v || v.speed < 3 || v.gear === 0) return 'idle';
+  if (v.gear < 5 && v.rpm > 2500 && v.load < 70) return 'up';
+  if (v.gear > 1 && v.rpm < 1300 && v.speed > 15) return 'down';
+  return 'ok';
 }

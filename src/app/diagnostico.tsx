@@ -7,7 +7,6 @@ import { dtcInfo } from '../domain/dtc';
 import type { Tone } from '../mock/dashboard';
 import { fmt, formatPid, PIDS, type PidKey } from '../obd/pids';
 import type { ReadinessStatus } from '../obd/store';
-import { FIESTA } from '../obd/vehicle';
 
 const READY: Record<ReadinessStatus, { label: string; tone: Tone | null }> = {
   completo: { label: 'Pronto', tone: 'ok' },
@@ -36,7 +35,6 @@ export default function Diagnostico() {
     { name: 'Sistema elétrico', tone: voltTone, detail: v ? formatPid('moduleVoltage', v.moduleVoltage) : '--' },
     { name: 'Temperatura', tone: tempTone, detail: v ? formatPid('coolant', v.coolant) : '--' },
     { name: 'Emissões (EVAP, sondas)', tone: pending ? 'warn' : 'ok', detail: pending ? `${pending} código pendente` : 'Sem códigos' },
-    { name: 'Pressão dos pneus', tone: 'ok', detail: `${FIESTA.tirePsi} PSI (calibragem registrada)` },
   ];
 
   return (
@@ -90,7 +88,7 @@ export default function Diagnostico() {
         </Cell>
       </Grid>
 
-      <Grid cols={r.mobile ? 1 : 2} style={{ marginTop: 15 }}>
+      <Grid cols={r.mobile ? 1 : 2}>
         <Card>
           <T style={{ fontWeight: '700' }}>
             Prontidão dos monitores <T style={{ color: c.muted }}>{`${ready}/${supported}`}</T>

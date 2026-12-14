@@ -49,13 +49,13 @@ export function LineChart({
       <Svg width="100%" height={mobile ? 140 : 180} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" accessibilityLabel={leftLabel}>
         <Defs>
           <LinearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={c.red} stopOpacity={0.3} />
-            <Stop offset="1" stopColor={c.red} stopOpacity={0} />
+            <Stop offset="0" stopColor={c.accent} stopOpacity={0.3} />
+            <Stop offset="1" stopColor={c.accent} stopOpacity={0} />
           </LinearGradient>
         </Defs>
         <Path d="M0 25H600M0 65H600M0 105H600M0 145H600" stroke={c.line} strokeWidth={1} fill="none" />
         <Polygon points={`0,${H} ${pts} ${W},${H}`} fill={`url(#${fillId})`} />
-        <Polyline points={pts} stroke={c.red} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <Polyline points={pts} stroke={c.accent} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         <SvgText x={6} y={17} fill={c.muted} fontSize={11} fontFamily="Inter, system-ui, Arial">
           {leftLabel}
         </SvgText>

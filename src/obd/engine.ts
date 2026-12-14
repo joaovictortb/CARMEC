@@ -85,16 +85,23 @@ function nextPhase(s: EngineState): Pick<EngineState, 'phase' | 'phaseLeft' | 't
   }
 }
 
-export function stepEngine(prev: EngineState, dt: number): EngineState {
+/**
+ * Avança a simulação `dt` segundos. `speedCap` (km/h, opcional) é o teto da via atual:
+ * o motorista não passa dele ao acelerar e freia ao entrar numa via mais lenta.
+ */
+export function stepEngine(prev: EngineState, dt: number, speedCap?: number): EngineState {
   const s: EngineState = { ...prev, t: prev.t + dt, runtime: prev.runtime + dt, tripSeconds: prev.tripSeconds + dt };
   s.phaseLeft -= dt;
+  const target = speedCap === undefined ? s.targetSpeed : Math.min(s.targetSpeed, speedCap);
 
   // Velocidade
   if (s.phase === 'accel') {
-    s.speed = Math.min(s.targetSpeed, s.speed + rand(4.5, 6.5) * dt * (s.gear <= 2 ? 1 : 0.7));
-    if (s.speed >= s.targetSpeed - 0.5) s.phaseLeft = 0;
+    // Acima do teto (entrou numa via mais lenta): encerra a aceleração; o cruzeiro freia até o limite.
+    s.speed = Math.min(Math.max(target, s.speed), s.speed + rand(4.5, 6.5) * dt * (s.gear <= 2 ? 1 : 0.7));
+    if (s.speed >= target - 0.5) s.phaseLeft = 0;
   } else if (s.phase === 'cruise') {
-    s.speed = clamp(approach(s.speed, s.targetSpeed + rand(-1.5, 1.5), 0.3), 0, 130);
+    const cruise = s.speed > target + 3 ? Math.max(target, s.speed - rand(5, 7) * dt) : approach(s.speed, target + rand(-1.5, 1.5), 0.3);
+    s.speed = clamp(cruise, 0, 130);
   } else if (s.phase === 'decel') {
     s.speed = Math.max(0, s.speed - rand(6, 8) * dt);
     if (s.speed <= 0.2) s.phaseLeft = 0;

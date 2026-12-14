@@ -6,7 +6,7 @@
 // (https://sketchfab.com/tangwang920). Ver assets/models/fiesta-st.LICENSE.txt.
 
 import { Asset } from 'expo-asset';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -72,8 +72,20 @@ function prepare(root: THREE.Object3D) {
   });
 }
 
-function applyPaint(_root: THREE.Object3D, paint: string) {
-  paintMat.color.set(paint);
+/** Cada instância do carro tem a própria pintura, para cores diferentes na mesma tela. */
+function applyPaint(root: THREE.Object3D, paint: string, instanceMat: THREE.MeshPhysicalMaterial) {
+  instanceMat.color.set(paint);
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && (mesh.material as THREE.Material)?.name === 'Paint_Color') mesh.material = instanceMat;
+  });
+}
+
+function makeInstancePaint() {
+  return new THREE.MeshPhysicalMaterial({
+    name: 'Paint_Color', metalness: 0.55, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.035,
+    envMapIntensity: 1.25, side: THREE.DoubleSide,
+  });
 }
 
 let pending: Promise<THREE.Object3D> | null = null;
@@ -98,6 +110,7 @@ function loadOnce() {
 export function CarModel({ paint }: { paint: string }) {
   const [obj, setObj] = useState<THREE.Object3D | null>(null);
   const { invalidate } = useThree();
+  const instancePaint = useMemo(() => makeInstancePaint(), []);
 
   useEffect(() => {
     let dead = false;
@@ -105,7 +118,7 @@ export function CarModel({ paint }: { paint: string }) {
     return () => { dead = true; };
   }, [invalidate]);
 
-  useEffect(() => { if (obj) { applyPaint(obj, paint); invalidate(); } }, [obj, paint, invalidate]);
+  useEffect(() => { if (obj) { applyPaint(obj, paint, instancePaint); invalidate(); } }, [obj, paint, instancePaint, invalidate]);
 
   return obj ? <primitive object={obj} /> : <FiestaProcedural paint={paint} />;
 }

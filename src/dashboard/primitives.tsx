@@ -14,7 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { TopHeader } from './TopHeader';
-import { themed, useResponsive, useTheme, type Palette } from './theme';
+import { SIDEBAR_W, SPACE, themed, useHud, useResponsive, useTheme, type Palette } from './theme';
 import type { Tone } from '../mock/dashboard';
 
 /* ---------- Texto ---------- */
@@ -62,6 +62,11 @@ export function Pill({ tone, children }: { tone: Tone | 'neutral'; children: Rea
 /* ---------- Página ---------- */
 
 /** Área rolável de cada página (`main`), com o mesmo espaçamento e um fade de entrada. */
+/** Pilha vertical com o espaçamento padrão entre blocos (`SPACE.md`). Use no lugar de margens soltas. */
+export function Stack({ gap = SPACE.md, children, style }: { gap?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ gap }, style]}>{children}</View>;
+}
+
 export function Page({ children }: { children: ReactNode }) {
   const r = useResponsive();
   const [anim] = useState(() => new Animated.Value(0));
@@ -72,7 +77,7 @@ export function Page({ children }: { children: ReactNode }) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={r.mobile ? base.mainMobile : base.main} keyboardShouldPersistTaps="handled">
       <TopHeader />
       <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }}>
-        {children}
+        <Stack>{children}</Stack>
       </Animated.View>
     </ScrollView>
   );
@@ -94,22 +99,52 @@ export function Heading({ eyebrow, title, subtitle }: { eyebrow: string; title: 
 
 export function Card({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const c = useTheme();
+  const hud = useHud();
+  const radius = hud ? 28 : 22;
   return (
-    <View style={[base.card, { borderColor: c.line, boxShadow: c.shadow }, style]}>
-      <LinearGradient colors={[c.cardFrom, c.cardTo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 22 }]} />
+    <View style={[base.card, { borderColor: c.line, boxShadow: c.shadow, borderRadius: radius }, hud && { padding: 20 }, style]}>
+      <LinearGradient colors={[c.cardFrom, c.cardTo]} start={{ x: 0, y: 0 }} end={hud ? { x: 0.3, y: 1 } : { x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} />
+      {/* widget: filete de luz no topo, como o vidro das centrais multimídia */}
+      {hud ? <View pointerEvents="none" style={[base.sheen, { backgroundColor: c.accentLine }]} /> : null}
       {children}
     </View>
   );
 }
 
-/** Cabeçalho de cartão: ícone, título, subtítulo opcional e um elemento à direita. */
+/**
+ * Cabeçalho de cartão: ícone, título, subtítulo opcional e um elemento à direita.
+ * Dentro do HUD vira cabeçalho de widget: ícone preenchido, rótulo em maiúsculas e o subtítulo como linha principal.
+ */
 export function CardTitle({ icon, title, subtitle, right }: { icon?: string; title: string; subtitle?: string; right?: ReactNode }) {
   const c = useTheme();
+  const hud = useHud();
+  if (hud) {
+    return (
+      <View style={base.cardTitle}>
+        {icon ? (
+          <View style={[base.cardIcon, { width: 34, height: 34, borderRadius: 11, backgroundColor: c.accent, boxShadow: `0px 4px 14px ${c.accentLine}` }]}>
+            <T style={{ color: c.onAccent, fontSize: 15, fontWeight: '800' }}>{icon}</T>
+          </View>
+        ) : null}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <T style={{ color: c.muted, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }} numberOfLines={1}>
+            {title.toUpperCase()}
+          </T>
+          {subtitle ? (
+            <T style={{ fontSize: 15, fontWeight: '700', marginTop: 1 }} numberOfLines={1}>
+              {subtitle}
+            </T>
+          ) : null}
+        </View>
+        {right}
+      </View>
+    );
+  }
   return (
     <View style={base.cardTitle}>
       {icon ? (
-        <View style={[base.cardIcon, { backgroundColor: c.redSoft }]}>
-          <T style={{ color: c.red, fontSize: 14 }}>{icon}</T>
+        <View style={[base.cardIcon, { backgroundColor: c.accentSoft }]}>
+          <T style={{ color: c.accent, fontSize: 14 }}>{icon}</T>
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -147,7 +182,7 @@ export function Cell({ children }: { span?: number; children: ReactNode }) {
 }
 
 /** Grade de colunas iguais (ou pesos) com suporte a `<Cell span>` (`.wide` = largura total). */
-export function Grid({ cols, weights, gap = 15, children, style }: { cols: number; weights?: number[]; gap?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Grid({ cols, weights, gap = SPACE.md, children, style }: { cols: number; weights?: number[]; gap?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<{ span?: number }>[];
   const rows: { el: ReactElement; span: number }[][] = [];
   let row: { el: ReactElement; span: number }[] = [];
@@ -217,7 +252,7 @@ export function Btn({
       accessibilityLabel={label}
       style={({ pressed }) => [
         base.btn,
-        { backgroundColor: hover && !red ? c.btnHover : c.btn, borderColor: hover && !red ? c.redLine : c.line },
+        { backgroundColor: hover && !red ? c.btnHover : c.btn, borderColor: hover && !red ? c.accentLine : c.line },
         red ? { backgroundColor: c.red, borderWidth: 0 } : null,
         (pressed || disabled) && { opacity: 0.75 },
         style,
@@ -265,7 +300,20 @@ export function Table({ headers, rows, flex }: { headers: string[]; rows: ReactN
 
 /* ---------- Formulário ---------- */
 
-export function Field({ label, value, onChangeText }: { label: string; value: string; onChangeText: (v: string) => void }) {
+export function Field({
+  label,
+  value,
+  onChangeText,
+  secure,
+  keyboardType,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (v: string) => void;
+  /** Campo de senha (texto oculto). */
+  secure?: boolean;
+  keyboardType?: 'default' | 'email-address';
+}) {
   const st = useStyles();
   const c = useTheme();
   const [focus, setFocus] = useState(false);
@@ -278,6 +326,9 @@ export function Field({ label, value, onChangeText }: { label: string; value: st
         onFocus={() => setFocus(true)}
         onBlur={() => setFocus(false)}
         accessibilityLabel={label}
+        secureTextEntry={secure}
+        keyboardType={keyboardType}
+        autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
         style={[st.input, focus && { borderColor: c.redLine }]}
       />
     </View>
@@ -309,9 +360,9 @@ export function Segmented<V extends string>({ value, options, onChange }: { valu
             onPress={() => onChange(o.value)}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
-            style={[base.segmentItem, on && { backgroundColor: c.red }]}
+            style={[base.segmentItem, on && { backgroundColor: c.accent }]}
           >
-            <T style={{ fontSize: 13, fontWeight: '600', color: on ? '#fff' : c.soft }}>{o.label}</T>
+            <T style={{ fontSize: 13, fontWeight: '600', color: on ? c.onAccent : c.soft }}>{o.label}</T>
           </Pressable>
         );
       })}
@@ -331,13 +382,14 @@ const useStyles = themed((c) =>
 
 const base = StyleSheet.create({
   text: { fontSize: 15 },
-  main: { paddingVertical: 22, paddingLeft: 220 + 26, paddingRight: 26, width: '100%', maxWidth: 1700 + 220 },
+  main: { paddingVertical: 22, paddingLeft: SIDEBAR_W + 26, paddingRight: 26, flexGrow: 1 },
   mainMobile: { paddingTop: 14, paddingHorizontal: 12, paddingBottom: 90 },
-  heading: { marginTop: 12, marginBottom: 22 },
+  heading: { gap: 4 },
   h1: { fontSize: 34, fontWeight: '700', marginVertical: 4 },
   card: { borderWidth: 1, borderRadius: 22, padding: 19, overflow: 'hidden', flexGrow: 1 },
   cardTitle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  sheen: { position: 'absolute', top: 0, left: 28, right: 28, height: 1, opacity: 0.8 },
   value: { fontSize: 34, fontWeight: '800', marginVertical: 12 },
   pill: { borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, alignSelf: 'flex-start' },
   btn: { alignSelf: 'flex-start', borderWidth: 1, paddingVertical: 10, paddingHorizontal: 15, borderRadius: 25 },

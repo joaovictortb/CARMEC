@@ -5,6 +5,8 @@ import { linkColor } from '../dashboard/Shell';
 import { actions, useDashboard } from '../dashboard/store';
 import { setThemePref, useResponsive, useTheme, useThemePref, type ThemePref } from '../dashboard/theme';
 import { FIESTA } from '../obd/vehicle';
+import { account, useAccount } from '../store/account';
+import { router } from 'expo-router';
 
 export default function Configuracoes() {
   const r = useResponsive();
@@ -12,6 +14,7 @@ export default function Configuracoes() {
   const themePref = useThemePref();
   const { s } = useLive();
   const vehicle = useDashboard((x) => x.vehicle);
+  const accountEmail = useAccount((x) => account.current()?.email ?? null);
   const toggles = useDashboard((x) => x.toggles);
   const linkText = s.link === 'connected' ? 'Conectado' : s.link === 'connecting' ? 'Conectando…' : 'Desconectado';
   const sync = s.lastUpdate ? (s.link === 'connected' ? 'agora' : new Date(s.lastUpdate).toLocaleTimeString('pt-BR')) : 'nunca';
@@ -20,6 +23,16 @@ export default function Configuracoes() {
     <Page>
       <Heading eyebrow="PREFERÊNCIAS" title="Configurações" subtitle="Personalize sua experiência no CarMec" />
       <Grid cols={r.mobile ? 1 : 3}>
+        <Cell span={r.mobile ? 1 : 3}>
+          <Card>
+            <T style={{ fontWeight: '700' }}>Conta</T>
+            <Muted style={{ marginTop: 6 }}>{accountEmail ?? 'Sem conta'}</Muted>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+              <Btn label="Trocar de carro" onPress={() => router.push('/escolher-carro')} />
+              <Btn label="Sair da conta" variant="red" onPress={() => { account.signOut(); router.replace('/entrar'); }} />
+            </View>
+          </Card>
+        </Cell>
         <Cell span={r.mobile ? 1 : 3}>
           <Card>
             <T style={{ fontWeight: '700' }}>Veículo cadastrado</T>

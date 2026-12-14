@@ -1,9 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useMemo } from 'react';
+import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 import { useColorScheme, useWindowDimensions } from 'react-native';
-import { createStore, useStore } from '../store/createStore';
+import { createPersistedPref } from '../store/persisted';
 
 export type ThemeMode = 'dark' | 'light';
+
+/** Escala de espaçamento: entre blocos da página (md), dentro de cards (sm) e respiros maiores (lg). */
+export const SPACE = { xs: 6, sm: 12, md: 16, lg: 24 } as const;
 export type ThemePref = ThemeMode | 'system';
 
 /** Tokens do painel. As duas paletas têm as mesmas chaves; o escuro espelha `carmec/index.html`. */
@@ -21,6 +23,12 @@ export interface Palette {
   red: string;
   redSoft: string;
   redLine: string;
+  /** Destaque decorativo (barras, ícones, rotas). Vermelho no padrão, turquesa no HUD. */
+  accent: string;
+  accentSoft: string;
+  accentLine: string;
+  /** Texto/ícone sobre fundo `accent`. */
+  onAccent: string;
   green: string;
   greenSoft: string;
   yellow: string;
@@ -55,6 +63,10 @@ const DARK: Palette = {
   red: '#f3263c',
   redSoft: 'rgba(243, 38, 60, 0.13)',
   redLine: 'rgba(243, 38, 60, 0.33)',
+  accent: '#f3263c',
+  accentSoft: 'rgba(243, 38, 60, 0.13)',
+  accentLine: 'rgba(243, 38, 60, 0.33)',
+  onAccent: '#ffffff',
   green: '#16e879',
   greenSoft: 'rgba(22, 232, 121, 0.12)',
   yellow: '#ffc928',
@@ -89,6 +101,10 @@ const LIGHT: Palette = {
   red: '#e11d36',
   redSoft: 'rgba(225, 29, 54, 0.08)',
   redLine: 'rgba(225, 29, 54, 0.3)',
+  accent: '#e11d36',
+  accentSoft: 'rgba(225, 29, 54, 0.08)',
+  accentLine: 'rgba(225, 29, 54, 0.3)',
+  onAccent: '#ffffff',
   green: '#0c9a51',
   greenSoft: 'rgba(12, 154, 81, 0.1)',
   yellow: '#c07f00',
@@ -111,33 +127,78 @@ const LIGHT: Palette = {
 
 export const PALETTES: Record<ThemeMode, Palette> = { dark: DARK, light: LIGHT };
 
+/**
+ * Paletas "HUD": o visual do painel de instrumentos (azul-petróleo, destaque turquesa)
+ * aplicado aos cartões da home. Cores de estado (verde/amarelo/vermelho) continuam as mesmas.
+ */
+const HUD: Record<ThemeMode, Palette> = {
+  dark: {
+    ...DARK,
+    line: 'rgba(79, 227, 216, 0.16)',
+    lineStrong: 'rgba(79, 227, 216, 0.3)',
+    text: '#eef8f9',
+    soft: '#c9e3e6',
+    muted: 'rgba(220, 240, 244, 0.6)',
+    accent: '#4fe3d8',
+    accentSoft: 'rgba(79, 227, 216, 0.13)',
+    accentLine: 'rgba(79, 227, 216, 0.45)',
+    onAccent: '#03141a',
+    btn: 'rgba(79, 227, 216, 0.07)',
+    btnHover: 'rgba(79, 227, 216, 0.15)',
+    cardFrom: '#0a2530',
+    cardTo: '#040c11',
+    track: 'rgba(120, 200, 210, 0.16)',
+    overlay: 'rgba(3, 14, 19, 0.88)',
+    side: '#06161d',
+    shadow: '0px 12px 30px rgba(0, 0, 0, 0.4)',
+  },
+  light: {
+    ...LIGHT,
+    line: 'rgba(8, 110, 120, 0.18)',
+    lineStrong: 'rgba(8, 110, 120, 0.3)',
+    text: '#0d1f27',
+    soft: '#2a4650',
+    muted: 'rgba(13, 31, 39, 0.6)',
+    accent: '#08a399',
+    accentSoft: 'rgba(8, 163, 153, 0.1)',
+    accentLine: 'rgba(8, 163, 153, 0.4)',
+    onAccent: '#ffffff',
+    btn: 'rgba(8, 163, 153, 0.07)',
+    btnHover: 'rgba(8, 163, 153, 0.14)',
+    cardFrom: '#f5f9fb',
+    cardTo: '#dfeaee',
+    track: 'rgba(8, 110, 120, 0.14)',
+    overlay: 'rgba(245, 249, 251, 0.92)',
+    side: '#f5f9fb',
+    shadow: '0px 8px 24px rgba(8, 60, 70, 0.08)',
+  },
+};
+
+const HudContext = createContext(false);
+
+/** Tudo dentro usa a paleta HUD (visual do painel de instrumentos). */
+export function HudScope({ children }: { children: ReactNode }) {
+  return createElement(HudContext.Provider, { value: true }, children);
+}
+
+/** Verdadeiro dentro de `HudScope`: cartões viram widgets no estilo de central multimídia. */
+export const useHud = () => useContext(HudContext);
+
 /* ---------- Preferência (persistida) ---------- */
 
-const KEY = 'carmec.theme';
-const themeStore = createStore<{ pref: ThemePref }>({ pref: 'system' });
+const themePref = createPersistedPref<ThemePref>('carmec.theme', 'system', ['system', 'light', 'dark']);
 
-export async function loadThemePref() {
-  try {
-    const v = await AsyncStorage.getItem(KEY);
-    if (v === 'dark' || v === 'light' || v === 'system') themeStore.set({ pref: v });
-  } catch {
-    // sem armazenamento: segue a preferência do sistema
-  }
-}
-
-export function setThemePref(pref: ThemePref) {
-  themeStore.set({ pref });
-  AsyncStorage.setItem(KEY, pref).catch(() => {});
-}
-
-export const useThemePref = () => useStore(themeStore, (s) => s.pref);
+export const loadThemePref = themePref.load;
+export const setThemePref = themePref.set;
+export const useThemePref = themePref.usePref;
 
 /** Paleta ativa: preferência salva ou, em "sistema", o esquema do aparelho (escuro se desconhecido). */
 export function useTheme(): Palette {
   const pref = useThemePref();
   const system = useColorScheme();
+  const hud = useContext(HudContext);
   const mode: ThemeMode = pref === 'system' ? (system === 'light' ? 'light' : 'dark') : pref;
-  return PALETTES[mode];
+  return hud ? HUD[mode] : PALETTES[mode];
 }
 
 /** Cria um hook de estilos dependentes do tema (recalculados só quando o tema muda). */
@@ -149,6 +210,9 @@ export function themed<S>(factory: (c: Palette) => S): () => S {
 }
 
 /* ---------- Responsivo ---------- */
+
+/** Largura do trilho de navegação lateral (só ícones) no tablet/desktop. */
+export const SIDEBAR_W = 84;
 
 export const BREAKPOINT = { mobile: 760, compact: 1100 } as const;
 

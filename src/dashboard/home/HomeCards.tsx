@@ -1,15 +1,13 @@
 import { Image, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import type { Tone } from '../../mock/dashboard';
 import { maintenanceStates, tripKml } from '../../obd/insights';
 import { fmt } from '../../obd/pids';
-import { FIESTA } from '../../obd/vehicle';
-import { StudioCar } from '../../scene/StudioCar';
 import { useLive } from '../live';
 import { Btn, Card, CardTitle, Muted, Pill, T, toneColor } from '../primitives';
 import { go } from '../Shell';
 import { useDashboard } from '../store';
-import { useTheme } from '../theme';
+import { useResponsive, useTheme } from '../theme';
 
 const OIL = require('../../../assets/carmec/oil-product.png');
 
@@ -68,48 +66,6 @@ export function ServiceCard() {
     </Card>
   );
 }
-
-/* ---------- Pneus ---------- */
-
-export function TireCard() {
-  const c = useTheme();
-  // O Fiesta 2014 não tem TPMS no OBD: valores da última calibragem registrada.
-  const psi = [FIESTA.tirePsi, FIESTA.tirePsi - 1, FIESTA.tirePsi, FIESTA.tirePsi];
-  const names = ['Diant. esq.', 'Tras. esq.', 'Diant. dir.', 'Tras. dir.'];
-  const tile = (i: number, right: boolean) => {
-    const ok = psi[i] >= 30;
-    return (
-      <View style={[st.tire, { borderColor: c.line, backgroundColor: c.btn, alignItems: right ? 'flex-start' : 'flex-end' }]}>
-        <Muted style={{ fontSize: 11 }}>{names[i]}</Muted>
-        <T style={{ fontSize: 18, fontWeight: '800' }}>
-          {psi[i]} <T style={{ fontSize: 11, color: c.muted }}>PSI</T>
-        </T>
-        <T style={{ fontSize: 11, color: ok ? c.green : c.yellow }}>● {ok ? 'Ideal' : 'Calibrar'}</T>
-      </View>
-    );
-  };
-  return (
-    <Card>
-      <CardTitle icon="◉" title="Pressão dos pneus" subtitle="Recomendado: 32 PSI (vazio)" right={<Pill tone="neutral">Manual</Pill>} />
-      <View style={st.tireLayout}>
-        <View style={st.tireSide}>
-          {tile(0, false)}
-          {tile(1, false)}
-        </View>
-        <View style={{ width: 96, height: 176 }}>
-          <StudioCar tone={c.mode} view="top" distance={9.5} label="Fiesta visto de cima" />
-        </View>
-        <View style={st.tireSide}>
-          {tile(2, true)}
-          {tile(3, true)}
-        </View>
-      </View>
-      <Muted style={{ fontSize: 11, textAlign: 'center', marginTop: 'auto' }}>Sem sensor TPMS no OBD · última calibragem registrada</Muted>
-    </Card>
-  );
-}
-
-/* ---------- Saúde ---------- */
 
 function Ring({ value, color, size = 96 }: { value: number; color: string; size?: number }) {
   const c = useTheme();
@@ -178,58 +134,90 @@ export function HealthCard() {
 
 /* ---------- Viagem atual ---------- */
 
-function Sparkline({ values, max }: { values: number[]; max: number }) {
+/** Arco de velocidade com ponta luminosa (estilo central multimídia): 270°, de 0 a 160 km/h. */
+function SpeedArc({ speed }: { speed: number }) {
   const c = useTheme();
-  const pts = values.length > 1 ? values : [0, 0];
-  const step = 300 / (pts.length - 1);
-  const line = pts.map((v, i) => `${(i * step).toFixed(1)},${(56 - (Math.min(max, v) / max) * 52).toFixed(1)}`).join(' ');
+  const S = 150;
+  const r = 60;
+  const cx = S / 2;
+  const cy = S / 2 + 4;
+  const p = Math.min(1, Math.max(0, speed / 160));
+  const at = (f: number): [number, number] => {
+    const a = ((135 + 270 * f) * Math.PI) / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+  const path = (f0: number, f1: number) => {
+    const [x0, y0] = at(f0);
+    const [x1, y1] = at(f1);
+    return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${270 * (f1 - f0) > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  };
+  const [tx, ty] = at(p);
+  const ticks = Array.from({ length: 9 }, (_, i) => {
+    const f = i / 8;
+    const a = ((135 + 270 * f) * Math.PI) / 180;
+    return <Line key={i} x1={cx + (r + 9) * Math.cos(a)} y1={cy + (r + 9) * Math.sin(a)} x2={cx + (r + 14) * Math.cos(a)} y2={cy + (r + 14) * Math.sin(a)} stroke={c.muted} strokeOpacity={0.5} strokeWidth={1.5} />;
+  });
   return (
-    <View>
-      <Svg width="100%" height={48} viewBox="0 0 300 58" preserveAspectRatio="none">
-        <Polyline points={`0,58 ${line} 300,58`} fill={c.red} fillOpacity={0.12} stroke="none" />
-        <Polyline points={line} fill="none" stroke={c.red} strokeWidth={2.5} strokeLinejoin="round" />
+    <View style={{ width: S, height: S, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={S} height={S} style={StyleSheet.absoluteFill}>
+        {ticks}
+        <Path d={path(0, 1)} stroke={c.track} strokeWidth={10} strokeLinecap="round" fill="none" />
+        {p > 0.005 ? (
+          <>
+            <Path d={path(0, p)} stroke={c.accent} strokeOpacity={0.25} strokeWidth={18} strokeLinecap="round" fill="none" />
+            <Path d={path(0, p)} stroke={c.accent} strokeWidth={10} strokeLinecap="round" fill="none" />
+          </>
+        ) : null}
+        <Circle cx={tx} cy={ty} r={9} fill={c.accent} fillOpacity={0.35} />
+        <Circle cx={tx} cy={ty} r={5} fill="#ffffff" />
       </Svg>
+      <T style={{ fontSize: 40, fontWeight: '300', fontStyle: 'italic', fontVariant: ['tabular-nums'], lineHeight: 44 }}>{fmt(speed)}</T>
+      <Muted style={{ fontSize: 11, marginTop: -2 }}>km/h · agora</Muted>
     </View>
   );
 }
 
 export function TripCard() {
   const { s } = useLive();
+  const { mobile } = useResponsive();
   const e = s.engine;
   const hours = e.tripSeconds / 3600;
   const kml = tripKml(s);
+  const min = Math.floor(e.tripSeconds / 60);
   const stats = [
-    { label: 'Distância', value: `${fmt(e.tripKm, 1)} km` },
-    { label: 'Tempo', value: `${Math.floor(e.tripSeconds / 60)} min` },
-    { label: 'Vel. média', value: hours > 0.002 ? `${fmt(e.tripKm / hours)} km/h` : '--' },
-    { label: 'Vel. máxima', value: `${fmt(e.maxSpeed)} km/h` },
-    { label: 'Combustível', value: `${fmt(e.tripFuelL, 2)} L` },
-    { label: 'Consumo médio', value: kml ? `${fmt(kml, 1)} km/L` : '--' },
+    { label: 'Distância', value: fmt(e.tripKm, 1), unit: 'km' },
+    { label: 'Tempo', value: min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : String(min), unit: min >= 60 ? '' : 'min' },
+    { label: 'Vel. média', value: hours > 0.002 ? fmt(e.tripKm / hours) : '--', unit: 'km/h' },
+    { label: 'Vel. máxima', value: fmt(e.maxSpeed), unit: 'km/h' },
+    { label: 'Combustível', value: fmt(e.tripFuelL, 2), unit: 'L' },
+    { label: 'Consumo médio', value: kml ? fmt(kml, 1) : '--', unit: 'km/L' },
   ];
   return (
     <Card>
       <CardTitle icon="▱" title="Viagem atual" subtitle="Computador de bordo calculado pelo OBD" />
-      <View style={st.stats}>
-        {stats.map((x) => (
-          <View key={x.label} style={st.stat}>
-            <Muted style={{ fontSize: 11 }}>{x.label}</Muted>
-            <T style={{ fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{x.value}</T>
-          </View>
-        ))}
+      <View style={[st.trip, mobile && { flexDirection: 'column' }]}>
+        <SpeedArc speed={s.values?.speed ?? 0} />
+        <View style={st.stats}>
+          {stats.map((x) => (
+            <View key={x.label} style={st.stat}>
+              <Muted style={{ fontSize: 11 }}>{x.label}</Muted>
+              <T style={{ fontSize: 22, fontWeight: '300', fontStyle: 'italic', fontVariant: ['tabular-nums'] }}>
+                {x.value}
+                <Muted style={{ fontSize: 11, fontStyle: 'normal' }}> {x.unit}</Muted>
+              </T>
+            </View>
+          ))}
+        </View>
       </View>
-      <Muted style={{ fontSize: 11, marginBottom: 2 }}>Velocidade · últimos 60 s</Muted>
-      <Sparkline values={s.speedHistory} max={120} />
-      <Btn label="Ver viagens　→" onPress={() => go('viagens')} style={{ marginTop: 12 }} />
+      <Btn label="Ver viagens　→" onPress={() => go('viagens')} style={{ marginTop: 'auto' }} />
     </Card>
   );
 }
 
 const st = StyleSheet.create({
   service: { flexDirection: 'row', alignItems: 'center', gap: 14, marginVertical: 16 },
-  tireLayout: { flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 12 },
-  tireSide: { flex: 1, gap: 14 },
-  tire: { borderWidth: 1, borderRadius: 12, paddingVertical: 7, paddingHorizontal: 10, gap: 1 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, marginVertical: 14 },
-  stat: { width: '33.33%', gap: 2 },
+  trip: { flexDirection: 'row', alignItems: 'center', gap: 16, marginVertical: 14 },
+  stats: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, alignSelf: 'stretch', alignContent: 'center' },
+  stat: { width: '50%', gap: 1 },
 });

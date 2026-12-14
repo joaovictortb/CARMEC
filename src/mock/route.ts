@@ -51,3 +51,26 @@ export const ROUTE_STEPS: RouteStep[] = [
   { atM: 8577, arrow: '↑', text: 'Siga em frente', street: 'Avenida Doutor Chucri Zaidan' },
   { atM: 9040, arrow: '◉', text: 'Chegada ao destino', street: 'Avenida Doutor Chucri Zaidan' },
 ];
+
+/** Distância percorrida no trajeto (volta ao início ao chegar). */
+export const routeMeters = (tripKm: number) => (tripKm * 1000) % ROUTE_LENGTH_M;
+
+/** Via atual (nome) a `d` metros do início. */
+export function streetAt(d: number): string {
+  let street = 'Rua Teodoro Sampaio';
+  for (const s of ROUTE_STEPS) if (s.atM <= d && s.text !== 'Chegada ao destino') street = s.street;
+  return street;
+}
+
+/**
+ * Limite de velocidade de referência pelo tipo de via (CTB / regras de São Paulo):
+ * Marginal expressa 90, Marginal local 70, avenidas e pontes 50, ruas e acessos 40.
+ * Dado de demonstração: o app real leria o limite de um provedor de mapas.
+ */
+export function speedLimitAt(d: number): number {
+  const s = streetAt(d);
+  if (/Marginal.*Expressa/i.test(s)) return 90;
+  if (/Marginal/i.test(s)) return 70;
+  if (/^(Avenida|Ponte)/i.test(s)) return 50;
+  return 40;
+}

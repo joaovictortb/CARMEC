@@ -59,7 +59,8 @@ Interface atual (desde 2026-12-14): painel escuro do `carmec/index.html` (6 pág
 
 - `src/app`: rotas do Expo Router, uma por página do dashboard; `_layout.tsx` monta o `Shell`.
 - `src/dashboard`: shell (topbar, navegação, toast), logo, primitivas visuais, tema claro/escuro (`theme.ts`), gráfico, store da sessão (`store.ts`) e `useLive` (OBD + avisos).
-- `src/dashboard/home`: blocos da página inicial (herói 3D, telemetria ao vivo, minimapa, cards de manutenção/pneus/saúde/viagem, player).
+- `src/store/account.ts`: conta simulada no aparelho (criar conta/entrar, carro escolhido). `src/app/entrar.tsx` e `src/app/escolher-carro.tsx`: telas de acesso fora do menu; `src/app/_layout.tsx` faz o portão.
+- `src/dashboard/home`: blocos da página inicial (painel de instrumentos com seletor A/B, telemetria ao vivo, minimapa, cards de manutenção/pneus/saúde/viagem, player). `home/cluster/`: versões A (clássico, mapa dentro do velocímetro) e B (navegação), mapa ao vivo e computador de bordo; `home/geo.ts`: geometria da rota e tiles. `home/SimulatorCard.tsx`: botões para simular condução e problemas (lógica em `src/obd/simulation.ts`).
 - `src/obd`: provedor OBD simulado: PIDs (`pids.ts`), modelo físico (`engine.ts`), conexão/DTC/prontidão (`store.ts`), manutenção (`maintenance.ts`), avisos e mecânico (`insights.ts`), perfil do Fiesta (`vehicle.ts`). O provedor real (BLE + ELM327) deve expor a mesma forma de `obdStore`.
 - `src/mock/dashboard.ts`: textos e registros iniciais (viagens, playlist; sem leituras do carro).
 - `src/mock/route.ts`: trajeto de demonstração do minimapa (geometria OSM simplificada + manobras).

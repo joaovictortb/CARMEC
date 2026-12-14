@@ -68,3 +68,8 @@ export const PAINT_COLORS = [
 export function specOf(id: string) {
   return CATALOG.find((c) => c.id === id) ?? CATALOG[0];
 }
+
+/** Cor hex da pintura pelo id (cinza claro se não achar). */
+export function paintHex(id: string): string {
+  return PAINT_COLORS.find((p) => p.id === id)?.hex ?? '#dcdfe2';
+}

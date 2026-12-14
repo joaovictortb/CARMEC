@@ -1,6 +1,6 @@
 // Carro 3D do dashboard (Fiesta do projeto, ver CarModel). Fundo transparente:
 // o cartão desenha o próprio fundo. `tone` escolhe os reflexos (estúdio claro ou
-// noite), `view` a câmera (três quartos dianteiro ou vista de cima).
+// noite), `view` a câmera (três quartos dianteiro, vista de cima ou traseira).
 // Arraste na horizontal para girar (só em três quartos). Render sob demanda.
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -11,7 +11,7 @@ import { ContactShadow } from './Garage';
 import { Canvas, useFrame, useThree } from './r3f';
 
 export type StudioTone = 'light' | 'dark';
-export type StudioView = 'threeQuarter' | 'top';
+export type StudioView = 'threeQuarter' | 'top' | 'rear';
 
 /** Reflexos da pintura: estúdio claro (softboxes brancos) ou noite urbana (fundo escuro, faixas de luz). */
 function Environment({ tone }: { tone: StudioTone }) {
@@ -75,9 +75,10 @@ interface RigProps {
   height: number;
   view: StudioView;
   shadow: number;
+  paint: string;
 }
 
-function Rig({ yawRef, kickRef, distance, height, view, shadow }: RigProps) {
+function Rig({ yawRef, kickRef, distance, height, view, shadow, paint }: RigProps) {
   const group = useRef<THREE.Group>(null);
   const currentRef = useRef(0);
   const { camera, invalidate } = useThree();
@@ -88,6 +89,11 @@ function Rig({ yawRef, kickRef, distance, height, view, shadow }: RigProps) {
       camera.up.set(1, 0, 0);
       camera.position.set(0, distance, 0);
       camera.lookAt(0, 0, 0);
+    } else if (view === 'rear') {
+      // traseira, um pouco de cima (como o carro na estrada de um painel digital)
+      camera.up.set(0, 1, 0);
+      camera.position.set(-distance * 0.93, distance * 0.36, 0);
+      camera.lookAt(0, 0.45, 0);
     } else {
       camera.up.set(0, 1, 0);
       camera.position.set(distance * 0.62, height, -distance * 0.78);
@@ -102,7 +108,7 @@ function Rig({ yawRef, kickRef, distance, height, view, shadow }: RigProps) {
   });
   return (
     <group ref={group}>
-      <CarModel paint="#eef0f3" />
+      <CarModel paint={paint} />
       {shadow > 0 ? <ContactShadow pos={[0, 0, 0]} size={[5.2, 2.6]} opacity={shadow} /> : null}
     </group>
   );
@@ -115,7 +121,10 @@ export function StudioCar({
   tone = 'light',
   view = 'threeQuarter',
   exposure,
+  paint = '#eef0f3',
 }: {
+  /** Cor da pintura (hex). */
+  paint?: string;
   distance?: number;
   height?: number;
   label: string;
@@ -154,7 +163,7 @@ export function StudioCar({
         <Environment tone={tone} />
         <ambientLight intensity={dark ? 0.45 : 0.6} />
         <directionalLight position={[3, 6, -2]} intensity={dark ? 1.7 : 1.4} />
-        <Rig yawRef={yawRef} kickRef={kickRef} distance={distance} height={height} view={view} shadow={dark ? 0.8 : 0.55} />
+        <Rig yawRef={yawRef} kickRef={kickRef} distance={distance} height={height} view={view} shadow={dark ? 0.8 : 0.55} paint={paint} />
       </Canvas>
     </View>
   );

@@ -24,14 +24,14 @@ function Control({ glyph, label, onPress, primary }: { glyph: string; label: str
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: primary ? c.red : c.btn,
+        backgroundColor: primary ? c.accent : c.btn,
         borderWidth: primary ? 0 : 1,
         borderColor: c.line,
         opacity: pressed ? 0.75 : 1,
         transform: [{ scale: pressed ? 0.96 : 1 }],
       })}
     >
-      <T style={{ fontSize: primary ? 18 : 14, color: primary ? '#fff' : c.text, fontWeight: '800' }}>{glyph}</T>
+      <T style={{ fontSize: primary ? 18 : 14, color: primary ? c.onAccent : c.text, fontWeight: '800' }}>{glyph}</T>
     </Pressable>
   );
 }
@@ -51,26 +51,34 @@ export function MusicPlayer() {
   return (
     <Card style={{ padding: 0 }}>
       <Image source={COVER} blurRadius={40} resizeMode="cover" style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: c.mode === 'dark' ? 0.35 : 0.22 }]} />
-      <View style={{ padding: 19, flexGrow: 1 }}>
+      <View style={{ padding: 20, flexGrow: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pill tone="neutral">ᛒ Bluetooth · Multimídia</Pill>
-          <Muted style={{ fontSize: 11 }}>{player.playing ? 'Tocando' : 'Pausado'}</Muted>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16 }}>
-          <Image source={COVER} style={st.cover} accessibilityLabel={`Capa de ${track.album}`} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T style={{ fontSize: 17, fontWeight: '800' }} numberOfLines={1}>
-              {track.title}
-            </T>
-            <Muted numberOfLines={1}>{track.artist}</Muted>
-            <Muted style={{ fontSize: 11, marginTop: 2 }} numberOfLines={1}>
-              {track.album}
-            </Muted>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={[st.badge, { backgroundColor: c.accent }]}>
+              <T style={{ color: c.onAccent, fontSize: 13, fontWeight: '800' }}>ᛒ</T>
+            </View>
+            <View>
+              <T style={{ color: c.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 }}>{player.playing ? 'TOCANDO AGORA' : 'PAUSADO'}</T>
+              <T style={{ fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                Bluetooth · {track.album}
+              </T>
+            </View>
           </View>
+          <Pill tone="neutral">♫ Multimídia</Pill>
+        </View>
+        {/* capa grande no centro, com brilho da cor de destaque (padrão das centrais multimídia) */}
+        <View style={{ alignItems: 'center', marginTop: 16 }}>
+          <Image source={COVER} style={[st.cover, { boxShadow: `0px 10px 34px ${c.accentLine}` }]} accessibilityLabel={`Capa de ${track.album}`} />
+          <T style={{ fontSize: 20, fontWeight: '800', marginTop: 14, textAlign: 'center' }} numberOfLines={1}>
+            {track.title}
+          </T>
+          <T style={{ color: c.accent, fontWeight: '600', marginTop: 2, textAlign: 'center' }} numberOfLines={1}>
+            {track.artist}
+          </T>
         </View>
         <View style={{ marginTop: 16, gap: 6 }} accessible accessibilityLabel={`${clock(player.elapsed)} de ${clock(track.durationS)}`}>
           <View style={{ height: 4, borderRadius: 2, backgroundColor: c.track, overflow: 'hidden' }}>
-            <View style={{ height: 4, width: `${pct * 100}%`, backgroundColor: c.text, borderRadius: 2 }} />
+            <View style={{ height: 4, width: `${pct * 100}%`, backgroundColor: c.accent, borderRadius: 2 }} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Muted style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>{clock(player.elapsed)}</Muted>
@@ -91,5 +99,6 @@ export function MusicPlayer() {
 }
 
 const st = StyleSheet.create({
-  cover: { width: 72, height: 72, borderRadius: 14 },
+  cover: { width: 112, height: 112, borderRadius: 20 },
+  badge: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

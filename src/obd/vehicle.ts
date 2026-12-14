@@ -24,8 +24,6 @@ export const FIESTA = {
   redlineRpm: 6300,
   /** Combustível de partida da simulação: gasolina comum brasileira (E27). */
   ethanolPct: 27,
-  /** Pressão dos pneus registrada pelo dono (o Fiesta 2014 não tem TPMS no OBD). */
-  tirePsi: 32,
   initialOdometerKm: 87450,
   confirm: ['Intervalos de manutenção', 'Capacidade do tanque', 'PIDs suportados pela central'],
 } as const;

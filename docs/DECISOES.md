@@ -2,6 +2,80 @@
 
 Registro curto do que foi combinado e do porquê. Mais recente no topo.
 
+## 2026-12-14 (noite 6), simulação de situações, pintura por instância e espaçamento padrão
+
+- **Simular situações na home.** Card `home/SimulatorCard.tsx` com dois grupos de botões: condução (Auto, Parado, Cidade, Estrada, Acelerar, Frear) e problemas (superaquecimento, bateria fraca, reserva baixa, falha de ignição P0300). Cenários em `src/obd/simulation.ts`; o estado (`driving`, `faults`) fica em `src/obd/store.ts`. Os cenários valem para painel, avisos e diagnóstico, para testar sem carro. "Voltar ao normal" zera tudo.
+- **Pintura 3D por instância.** `scene/CarModel.tsx` cria um material por carro. Antes, um material compartilhado fazia todos os carros ficarem com a mesma cor. Cor vem de `domain/catalog.ts` (`paintHex`).
+- **Cabeçalho desktop sem relógio.** `TopHeader` não renderiza no desktop, a pedido do usuário. No mobile, mostra logo e hora.
+- **Espaçamento padronizado.** Escala `SPACE` em `dashboard/theme.ts` (xs 6, sm 12, md 16, lg 24). `Stack` e `Grid` usam o gap padrão. `Page` controla o espaço entre blocos, e os blocos de topo saíram de `margin`. A `maxWidth` do `main` saiu para eliminar a faixa vazia à direita.
+- **Pressão dos pneus removida** do diagnóstico e da home, junto com o `TireCard`.
+- **Mapa abre página própria.** Tocar no mapa do velocímetro abre `/mapa` (`src/app/mapa.tsx`), em tela cheia, com o mesmo `LiveMap` (rota, manobra, chegada, bússola) e métricas. A rota `mapa` fica fora do menu lateral. Antes o toque abria `/viagens`, que não tem mapa. `LiveMap` recebe `onPress` opcional; sem ele, o mapa não reage.
+- **Alerta de tela cheia para problemas graves.** `dashboard/CriticalAlert.tsx`, montado no `Shell` em todas as páginas. Aparece só para erro de sensor (ex.: motor quente) ou falha confirmada. Lembretes de manutenção ficam de fora, para não abrir pop-up a cada carregamento. "Entendi" fecha; o aviso volta só se o conjunto de erros mudar. "Ver detalhes" leva à página do problema. Layout em painel: hero com o valor (temperatura ou código), medidor de temperatura com o limite de 105 °C, título em caixa alta e borda vermelha no motor quente. O overlay usa `position: fixed` no web para cobrir a janela mesmo com a página rolada.
+
+## 2026-12-14 (noite 5), home limpa: painel A fixo e cabeçalho enxuto
+
+- **Painel fixo na versão A.** O seletor "Painel A/B" saiu da tela. `src/dashboard/home/Cluster.tsx` agora só renderiza `ClusterA`. A versão B (`cluster/ClusterB.tsx`) continua no código, sem uso na tela, para ser reativada depois.
+- **Home volta ao layout original**: mapa + serviço, saúde + viagem + player. O card de música não é mais substituído.
+- **Cabeçalho**: saíram o indicador de Bluetooth/combustível e o botão de tema do canto superior direito. Ficam o relógio e a data. Tema e estado do adaptador ficam no menu lateral.
+
+## 2026-12-14 (noite 4), conta, escolha do carro e menu com ícones Feather
+
+- **Conta simulada** (`src/store/account.ts`): criar conta e entrar, só no aparelho (AsyncStorage). A senha não é guardada: o login só confere se o e-mail foi cadastrado no aparelho. Quando houver backend, troca-se o corpo de `signUp`/`signIn` e as telas ficam.
+- **Telas de acesso** fora do menu lateral: `src/app/entrar.tsx` (criar conta / entrar) e `src/app/escolher-carro.tsx`.
+  - Lista curta do catálogo (`src/domain/catalog.ts`): 6 modelos.
+  - Preview: o Fiesta em 3D com a cor escolhida (`StudioCar` agora recebe `paint`). Os demais mostram um ícone ilustrativo com o selo "modelo 3D em breve".
+  - Escolha de ano, versão e cor. Ao confirmar, grava marca, modelo, ano e motor no perfil do painel (`dashboard/store`).
+- **Portão de acesso** no `src/app/_layout.tsx`: sem conta vai para `/entrar`; sem carro vai para `/escolher-carro`. As rotas de acesso ficam sem o `Shell`.
+- **Configurações**: nova seção "Conta" com "Trocar de carro" e "Sair da conta".
+- **Ícones do menu**: trocados para `@expo/vector-icons` (Feather), instalado com `npx expo install`. Antes eram desenhos próprios em SVG. O balão com o nome da página aparece no hover.
+- **Pressão dos pneus removida**: o OBD-II padrão não expõe TPMS. Saiu da home (`TireCard`) e do Diagnóstico, e o campo `tirePsi` foi retirado de `src/obd/vehicle.ts`.
+
+**Limites desta etapa**
+- A simulação do OBD continua com a física do Fiesta. O carro escolhido só muda o cadastro, não o comportamento do motor (cilindrada, marchas e tanque ainda são do Fiesta).
+- O manual do proprietário não foi incluído: falta definir a fonte oficial de cada marca antes de linkar.
+- Telas de acesso testadas só no web, em desktop.
+
+## 2026-12-14 (noite 3), painel A/B com mapa ao vivo
+
+- **Seletor A/B** acima do painel (`src/dashboard/home/Cluster.tsx`), salvo em `carmec.cluster` via `createPersistedPref` (`src/store/persisted.ts`, também usado pelo tema). As versões moram em `src/dashboard/home/cluster/`:
+  - `shared.tsx`: paleta do painel, relógio, mensagem, luzes-espia e `RoadDashes` com geometria da estrada por parâmetro.
+  - `ClusterA.tsx` (clássico): velocímetro e conta-giros. O Fiesta visto de cima saiu do velocímetro; no lugar entrou o **mapa ao vivo redondo**, com a próxima manobra no topo e a mensagem do carro na base (toque abre a página dela).
+  - `ClusterB.tsx` (navegação): mapa ao vivo à esquerda; no centro, estrada com o Fiesta 3D de traseira, faixa destacada, limite da via, velocidade (âmbar acima do limite), marcha com indicador de troca e conta-giros em barra; à direita, o computador de bordo (`DrivePanel.tsx`). No celular as partes empilham.
+- **`LiveMap.tsx`**: mapa *heading-up* (gira com o rumo do carro). A posição é integrada pela velocidade a cada quadro (rAF, ~30 fps, só re-renderiza quando muda) e corrigida pela distância do OBD. O zoom abre com a velocidade. Há dois formatos: `panel` (retângulo) e `dial` (círculo).
+- **Geometria compartilhada** em `src/dashboard/home/geo.ts`: Mercator, ponto/rumo na rota, próxima manobra, ETA e tiles. `TileLayer.tsx` desenha as tiles. O minimapa da home usa as mesmas funções.
+- **Dados novos simulados**:
+  - `kmlHistory` no store OBD;
+  - `ecoScore`: % do tempo em 1.100–2.800 RPM, menos acelerações bruscas, na janela de 60 s (heurística de demonstração);
+  - `shiftAdvice`: indicador de troca;
+  - `speedLimitAt`: limite por tipo de via, dado de demonstração. Fica em `src/mock/route.ts` para o OBD não depender do dashboard.
+- **Coerência da simulação**: `stepEngine` aceita um teto de velocidade. O store passa o limite da via atual do trajeto + 4 km/h, então o carro não anda a 98 km/h numa rua de 40.
+- **Home sem repetição**: na versão B o mapa já está no painel, então o primeiro card da home vira o player e a segunda linha fica com Saúde + Viagem.
+- Paleta ganhou `onAccent` (texto sobre `accent`); o `Segmented` usa `accent` (vermelho fora do HUD, turquesa dentro).
+- **Home com cara de central multimídia (CarPlay-like)**:
+  - dentro do `HudScope` (`useHud()`), `Card` vira widget: cantos de 28 px, degradê vertical e filete de luz no topo;
+  - `CardTitle` ganha ícone preenchido, rótulo em maiúsculas e o subtítulo como linha principal; fora da home nada muda;
+  - a telemetria ao vivo virou seis mini-mostradores no desenho do painel (arco de 240°, ponteiro com brilho, faixa vermelha de limite e ajuste de mistura centrado no zero);
+  - o player tem capa grande centralizada com brilho;
+  - a viagem atual ganhou arco de velocidade com ponta luminosa e números grandes.
+
+## 2026-12-14 (noite 2), painel de instrumentos digital na home
+
+- O herói da home virou um **painel de instrumentos** (`src/dashboard/home/Cluster.tsx`):
+  - velocímetro 0–240 à esquerda, com o Fiesta visto de cima e o aviso principal (clicável);
+  - conta-giros 0–7 (faixa vermelha a partir de 6,5) à direita, com capa, faixa e artista (toque na capa: tocar/pausar);
+  - arcos segmentados de combustível (E/F) e temperatura do motor (C/H);
+  - data, hora, temperatura externa e luzes-espia (motor, bateria, temperatura, combustível);
+  - no centro, velocidade e RPM digitais, estrada em perspectiva com o **Fiesta 3D de traseira** (`StudioCar view="rear"`) e faixas que correm conforme a velocidade do OBD;
+  - na base, TRIP, marcha estimada e ODO.
+- Tudo é um SVG de viewBox fixo (1700×540) que escala com a largura. O desenho é mais largo que a referência para o painel não ficar alto demais. Só os 3D e a capa são posicionados em pixels, porque escalar um canvas WebGL por transform distorce a medição do R3F.
+- No celular aparece só a faixa central (velocidade, estrada, marcha), e o cartão de combustível (`FuelPanel.tsx`) fica logo abaixo. O antigo `Hero.tsx` foi removido.
+- O painel segue o tema: azul-petróleo escuro ou claro.
+- Os mostradores são desenhados em escala 0,84 em torno do centro (`GAUGE_SCALE`). O 3D, a capa e as áreas de toque dentro deles acompanham via `inGauge()`.
+- **Visual do painel nos demais cards da home:**
+  - `HudScope` (em `theme.ts`) faz `useTheme()` devolver a paleta HUD: fundo azul-petróleo, linhas e destaque turquesa, números em itálico fino.
+  - A paleta ganhou `accent`/`accentSoft`/`accentLine` para destaques decorativos (barras, ícones, rota, player, gráficos). Fora do HUD, `accent` continua vermelho; `red` segue reservado para erro/alerta.
+  - Só a home usa `HudScope`; as outras páginas não mudaram.
+
 ## 2026-12-14 (noite), tema claro/escuro, home completa e minimapa real
 
 - **Tema claro e escuro.** `src/dashboard/theme.ts` tem duas paletas com as mesmas chaves, `useTheme()` e `themed()` (estilos por tema). Preferência Sistema/Claro/Escuro salva no AsyncStorage (`carmec.theme`); padrão "Sistema". Botão ☀/☾ no topo e card "Aparência" em Configurações. `app.json` usa `userInterfaceStyle: automatic`. O tom do Fiesta 3D acompanha o tema.

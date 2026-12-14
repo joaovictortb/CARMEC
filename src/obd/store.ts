@@ -1,7 +1,9 @@
+import { routeMeters, speedLimitAt } from '../mock/route';
 import { createStore, useStore } from '../store/createStore';
 import { initialEngine, readPids, stepEngine, type EngineState } from './engine';
 import { INITIAL_MAINTENANCE, todayIso, type MaintenanceId, type MaintenanceItem } from './maintenance';
 import { POLLED, type PidKey } from './pids';
+import { applyFaults, drivingPatch, type DrivingMode, type FaultId } from './simulation';
 import { FIESTA } from './vehicle';
 
 /**
@@ -43,6 +45,8 @@ export interface ObdState {
   rpmHistory: number[];
   coolantHistory: number[];
   speedHistory: number[];
+  /** Consumo instantâneo (km/l); 0 com o carro parado. */
+  kmlHistory: number[];
   dtcs: Dtc[];
   readiness: Readiness[];
   warmups: number;
@@ -50,6 +54,10 @@ export interface ObdState {
   maintenance: MaintenanceItem[];
   scanning: boolean;
   lastScanAt: number | null;
+  /** Situação de condução simulada ('auto' = ciclo normal). */
+  driving: DrivingMode;
+  /** Falhas simuladas ativas. */
+  faults: FaultId[];
 }
 
 const TICK_MS = 500;
@@ -79,6 +87,7 @@ export const obdStore = createStore<ObdState>({
   rpmHistory: [],
   coolantHistory: [],
   speedHistory: [],
+  kmlHistory: [],
   dtcs: [{ code: 'P0456', state: 'pendente', freeze: { rpm: 812, coolant: 91, speed: 0, load: 19, fuelLevel: 64 } }],
   readiness: INITIAL_READINESS,
   warmups: 87,
@@ -86,6 +95,8 @@ export const obdStore = createStore<ObdState>({
   maintenance: INITIAL_MAINTENANCE,
   scanning: false,
   lastScanAt: null,
+  driving: 'auto',
+  faults: [],
 });
 
 export const useObd = <R,>(select: (s: ObdState) => R) => useStore(obdStore, select);
@@ -102,12 +113,19 @@ function log(text: string) {
 function tick() {
   const s = obdStore.get();
   if (s.link !== 'connected' || s.paused) return;
-  const engine = stepEngine(s.engine, TICK_MS / 1000);
-  const values = readPids(engine, {
-    milOn: s.dtcs.some((d) => d.state === 'confirmado'),
-    warmups: s.warmups,
-    distanceClearedKm: engine.odometerKm - s.clearedAtKm,
-  });
+  // O motorista simulado segue o limite da via do trajeto de demonstração (com folga de até 4 km/h).
+  const forced = drivingPatch(s.engine, s.driving);
+  const engine = forced
+    ? stepEngine({ ...s.engine, ...forced }, TICK_MS / 1000)
+    : stepEngine(s.engine, TICK_MS / 1000, speedLimitAt(routeMeters(s.engine.tripKm)) + 4);
+  const values = applyFaults(
+    readPids(engine, {
+      milOn: s.dtcs.some((d) => d.state === 'confirmado'),
+      warmups: s.warmups,
+      distanceClearedKm: engine.odometerKm - s.clearedAtKm,
+    }),
+    s.faults,
+  );
   obdStore.set({
     engine,
     values,
@@ -116,6 +134,7 @@ function tick() {
     rpmHistory: push(s.rpmHistory, values.rpm),
     coolantHistory: push(s.coolantHistory, values.coolant),
     speedHistory: push(s.speedHistory, values.speed),
+    kmlHistory: push(s.kmlHistory, values.speed > 3 ? values.kml : 0),
   });
 }
 
@@ -216,6 +235,27 @@ export const obd = {
     obdStore.set({ engine: { ...e, tripKm: 0, tripSeconds: 0, tripFuelL: 0, maxSpeed: 0 } });
     log('Computador de bordo: nova viagem iniciada');
     return trip;
+  },
+
+  /** Escolhe a situação de condução simulada. */
+  setDriving(driving: DrivingMode) {
+    obdStore.set({ driving });
+    log(`Simulação: condução "${driving}"`);
+  },
+
+  /** Liga ou desliga uma falha simulada. A falha de ignição também entra na lista de códigos. */
+  toggleFault(id: FaultId) {
+    const s = obdStore.get();
+    const on = !s.faults.includes(id);
+    const faults = on ? [...s.faults, id] : s.faults.filter((f) => f !== id);
+    const dtcs =
+      id !== 'falha-ignicao'
+        ? s.dtcs
+        : on
+          ? [...s.dtcs.filter((d) => d.code !== 'P0300'), { code: 'P0300', state: 'confirmado' as const }]
+          : s.dtcs.filter((d) => d.code !== 'P0300');
+    obdStore.set({ faults, dtcs });
+    log(`Simulação: falha ${on ? 'ligada' : 'desligada'}`);
   },
 
   reconnect() {

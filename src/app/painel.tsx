@@ -50,7 +50,7 @@ export default function Painel() {
         />
       </Grid>
 
-      <Grid cols={r.mobile ? 1 : 2} style={{ marginTop: 15 }}>
+      <Grid cols={r.mobile ? 1 : 2}>
         <Card>
           <T style={{ fontWeight: '700' }}>Rotação do motor</T>
           <Muted style={{ fontSize: 13, marginBottom: 8 }}>RPM · últimos 60 segundos</Muted>
@@ -63,7 +63,7 @@ export default function Painel() {
         </Card>
       </Grid>
 
-      <Card style={{ marginTop: 15 }}>
+      <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <View>
             <T style={{ fontWeight: '700' }}>Todos os parâmetros OBD-II</T>

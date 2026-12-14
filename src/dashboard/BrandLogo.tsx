@@ -6,7 +6,8 @@ import { useTheme } from "./theme";
  * Logo CarMec do `html.html`: três barras inclinadas (amarela, escura, cinza) e "CARMEC".
  * No tema escuro a barra do meio usa a cor do texto para continuar visível.
  */
-export function BrandLogo({ size = 24 }: { size?: number }) {
+/** `markOnly`: só as três barras (trilho lateral compacto). */
+export function BrandLogo({ size = 24, markOnly = false }: { size?: number; markOnly?: boolean }) {
   const c = useTheme();
   const k = size / 24;
   const bar = (color: string) => (
@@ -31,9 +32,11 @@ export function BrandLogo({ size = 24 }: { size?: number }) {
         {bar(c.logoMid)}
         {bar("#858995")}
       </View>
-      <T style={{ fontSize: size, fontWeight: "900", letterSpacing: -1.2 * k }}>
-        CARMEC
-      </T>
+      {markOnly ? null : (
+        <T style={{ fontSize: size, fontWeight: "900", letterSpacing: -1.2 * k }}>
+          CARMEC
+        </T>
+      )}
     </View>
   );
 }
